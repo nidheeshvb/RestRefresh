@@ -69,7 +69,8 @@ function createSender() {
       port,
       secure: port === 465,
       requireTLS: port !== 465,
-      auth: { user: SMTP_USER, pass: SMTP_PASS },
+      // Google shows app passwords in groups of four; the spaces are not part of it.
+      auth: { user: SMTP_USER, pass: /gmail\.com$/.test(SMTP_HOST) ? SMTP_PASS.replace(/\s/g, '') : SMTP_PASS },
       connectionTimeout: 8000,
       greetingTimeout: 8000,
       socketTimeout: 10000,
