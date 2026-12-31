@@ -1,17 +1,19 @@
 import { motion, AnimatePresence } from 'motion/react';
 import { Instagram, Linkedin, MapPin, Mail, MessageSquare, Camera, Briefcase, CheckCircle2, Loader2, AlertCircle, ChevronDown } from 'lucide-react';
 import { useForm } from 'react-hook-form';
-import { useForm as useFormspree, ValidationError } from '@formspree/react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import React, { useState, useEffect } from 'react';
 import CtaSection from '../components/CtaSection';
+import { useContactForm } from '../useContactForm';
 
 const contactFormSchema = z.object({
   fullName: z.string().min(2, { message: "Name must be at least 2 characters." }),
   email: z.string().email({ message: "Please enter a valid email address." }),
   inquiryType: z.string().min(1, { message: "Please select an inquiry type." }),
   message: z.string().min(10, { message: "Message must be at least 10 characters." }),
+  // Hidden from people; only spam bots fill it in
+  hpField: z.string().optional(),
 });
 
 type ContactFormValues = z.infer<typeof contactFormSchema>;
@@ -77,7 +79,7 @@ function FAQItem({ question, answer }: FAQItemProps) {
 }
 
 export default function Contact() {
-  const [state, handleSubmitFormspree] = useFormspree('mjgzyrva');
+  const [state, sendMessage] = useContactForm();
   const [showSuccess, setShowSuccess] = useState(false);
 
   const {
@@ -92,10 +94,11 @@ export default function Contact() {
       email: '',
       inquiryType: 'General Inquiry',
       message: '',
+      hpField: '',
     }
   });
 
-  // Effect to handle success state from Formspree
+  // Effect to handle success state
   useEffect(() => {
     if (state.succeeded) {
       setShowSuccess(true);
@@ -107,20 +110,16 @@ export default function Contact() {
   }, [state.succeeded, reset]);
 
   const onSubmit = async (data: ContactFormValues) => {
-    // We can manually call Formspree's handleSubmit with a dynamic object
-    // Or just use the fetch method to keep full control while using the state
-    // But since we want to use the @formspree/react hook correctly:
-    
     try {
-      await handleSubmitFormspree({
+      await sendMessage({
         name: data.fullName,
         email: data.email,
         subject: data.inquiryType,
         message: data.message,
-        _subject: `[Rest Refresh] Inquiry: ${data.inquiryType}`
+        hpField: data.hpField ?? ''
       });
     } catch (error) {
-      console.error('Formspree error:', error);
+      console.error('Contact form error:', error);
       // Fallback mailto
       const subject = encodeURIComponent(`[Rest Refresh] Inquiry: ${data.inquiryType}`);
       const body = encodeURIComponent(
@@ -257,6 +256,16 @@ export default function Contact() {
                   rows={5}
                 ></textarea>
               </div>
+              <div aria-hidden="true" className="absolute -left-[9999px]">
+                <input {...register('hpField')} type="text" tabIndex={-1} autoComplete="off" />
+              </div>
+              {state.failed && (
+                <p role="alert" className="text-sm text-red-600 font-normal">
+                  Sorry, your message could not be sent from here. Please email{' '}
+                  <a className="underline font-bold" href="mailto:info@restrefresh.in">info@restrefresh.in</a> or{' '}
+                  <a className="underline font-bold" href="https://wa.me/917736147947" target="_blank" rel="noopener noreferrer">WhatsApp us</a>.
+                </p>
+              )}
               <button 
                 disabled={state.submitting}
                 className={`bg-primary hover:scale-[1.02] text-white px-10 py-3 rounded-md text-base font-bold transition-all duration-300 active:scale-95 shadow-xl shadow-primary/20 flex items-center gap-3 ${state.submitting ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer'}`}
